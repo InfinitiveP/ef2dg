@@ -42,6 +42,8 @@ namespace ef2dg
         public Dictionary<string, TileSettingsData> TileConfigs { get; set; } = new();
         // null for levels saved before per-scene lighting existed
         public SceneLighting? Lighting { get; set; }
+        // Top-down draw order by pivot Y (Scene.YSortWorld); false for older levels
+        public bool YSortWorld { get; set; }
     }
 
     public class ComponentData
@@ -88,6 +90,7 @@ namespace ef2dg
             data.SceneType = scene.GetType().Name;
             data.InstanceName = scene.InstanceName;
             data.Lighting = scene.Lighting;
+            data.YSortWorld = scene.YSortWorld;
             
             foreach (var entity in scene.Entities)
             {
@@ -146,12 +149,15 @@ namespace ef2dg
                 foreach (var layer in scene.Map.Layers)
                 {
                     var ld = new TileLayerData { Name = layer.Name, HasCollision = layer.HasCollision };
-                    foreach (var kvp in layer.Grid) ld.Grid[$"{kvp.Key.X},{kvp.Key.Y}"] = kvp.Value;
+                    // Runtime tiles (Tilemap.IsRuntimeTile) are recreated by their components and never saved
+                    foreach (var kvp in layer.Grid)
+                        if (!Tilemap.IsRuntimeTile(kvp.Value)) ld.Grid[$"{kvp.Key.X},{kvp.Key.Y}"] = kvp.Value;
                     data.TileLayers.Add(ld);
                 }
                 
                 foreach (var kvp in scene.Map.TileConfigs)
                 {
+                    if (Tilemap.IsRuntimeTile(kvp.Key)) continue;
                     data.TileConfigs[kvp.Key] = new TileSettingsData {
                         FrameCount = kvp.Value.FrameCount,
                         AnimationSpeed = kvp.Value.AnimationSpeed,
@@ -182,6 +188,7 @@ namespace ef2dg
                 }
 
                 scene.Lighting = data.Lighting ?? SceneLighting.CreateLegacy(scene);
+                scene.YSortWorld = data.YSortWorld;
                 scene.FilePath = filePath;
 
                 scene.Entities.Clear();

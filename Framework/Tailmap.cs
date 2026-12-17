@@ -79,7 +79,7 @@ namespace ef2dg
                     if (!layer.Grid.TryGetValue(gridPos, out string? path) || string.IsNullOrEmpty(path)) 
                         continue;
 
-                    var tex = Engine.Resources.GetTexture(path);
+                    var tex = Engine.Resources.GetTexture(TexturePathOf(path));
                     
                     if (!TileConfigs.TryGetValue(path, out var config))
                     {
@@ -113,6 +113,25 @@ namespace ef2dg
             }
         }
         
+        /// <summary>
+        /// A tile key may name a variant: "assets/Tiles/wall.png#narrow" draws assets/Tiles/wall.png
+        /// but has its own TileConfigs entry (hitbox, flip, scale). Lets one texture have cell-specific collision.
+        /// </summary>
+        public static string TexturePathOf(string tileKey)
+        {
+            int hash = tileKey.IndexOf('#');
+            return hash < 0 ? tileKey : tileKey.Substring(0, hash);
+        }
+
+        /// <summary>Marker of variants placed at runtime by components (e.g. an obstacle footprint).</summary>
+        public const string RuntimeVariantMarker = "#runtime:";
+
+        /// <summary>
+        /// Runtime tiles are not saved with the scene: the component that placed them recreates them in Play Mode.
+        /// Play Mode does not restore the scene, so without this a scene saved after playing would keep stale collision.
+        /// </summary>
+        public static bool IsRuntimeTile(string tileKey) => tileKey.Contains(RuntimeVariantMarker, StringComparison.Ordinal);
+
         // Exact collision math between an AABB (box) and a triangle
         public bool HasCollision(float left, float right, float top, float bottom)
         {

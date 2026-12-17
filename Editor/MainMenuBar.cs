@@ -101,6 +101,10 @@ namespace ef2dg
                 state.CurrentTool = EditorState.ToolMode.PaintTiles;
             if (ImGui.MenuItem("Erase Tiles", "", state.CurrentTool == EditorState.ToolMode.EraseTiles))
                 state.CurrentTool = EditorState.ToolMode.EraseTiles;
+            ImGui.Separator();
+            // Scene setting, saved with the level: top-down draw order by pivot Y (see SortingComponent)
+            if (ctx.CurrentScene != null && ImGui.MenuItem("Y-Sort World Objects", "", ctx.CurrentScene.YSortWorld))
+                ctx.CurrentScene.YSortWorld = !ctx.CurrentScene.YSortWorld;
 
             ImGui.EndMenu();
         }

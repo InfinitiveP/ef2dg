@@ -12,6 +12,10 @@ Draws a sprite sheet and drives the animation state machine. Requires valid text
 
 Handles velocity, gravity, tile collisions, slopes and triggers. Needs `Owner.ParentScene` and `Map`. Use `GravityScale > 0` for a platformer and `0` for top-down. Solid `BoxCollider`s do not stop the body.
 
+## SortingComponent
+
+Draw-order settings for scenes with `YSortWorld` ([Scene › Y-sorting](../02_Architecture/Scene.md#y-sorting)). `SortingLayer` is the layer: a higher one is drawn on top regardless of height (ground decals −1, effects above everything 1). `AutoPivot` puts the pivot at the feet (the bottom of the `PhysicsBody`) or at the bottom of the object; with `false` it is measured from `Position.Y`. `PivotOffsetY` shifts the pivot, e.g. to the feet of a sprite without a `PhysicsBody` or to the base of a tree trunk. Without the component an object gets layer 0 and the automatic pivot.
+
 ## BoxCollider
 
 Stores an AABB area. With `IsTrigger = true` it is detected by other `PhysicsBody` components and raises callbacks. With `false` it currently serves mostly for visualization and future physics extensions.

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace ef2dg
@@ -14,6 +15,12 @@ namespace ef2dg
         public float SimulationPadding { get; set; } = 8.0f;
         // Lighting of this location (Lighting window), saved with the level
         public SceneLighting Lighting { get; set; } = new SceneLighting();
+        // Top-down draw order: world objects are sorted by pivot Y instead of the hierarchy order.
+        // Off for side-view scenes (platformers), where the hierarchy order is the intended one. Saved with the level.
+        public bool YSortWorld { get; set; }
+
+        private readonly List<(GameObject Entity, int Layer, float PivotY, int Index)> _drawList = new();
+        private static readonly Comparison<(GameObject Entity, int Layer, float PivotY, int Index)> DrawOrder = CompareDrawOrder;
 
         private bool IsInSimulationZone(GameObject entity)
         {
@@ -101,18 +108,21 @@ namespace ef2dg
             float camTop = camera.Position.Y + camHalfH + cullPadding;
 
             // 2. DRAW THE WORLD: only NON-UI objects, culling invisible ones
-            foreach (var entity in Entities)
+            _drawList.Clear();
+            for (int i = 0; i < Entities.Count; i++)
             {
-                if (!entity.IsUI)
+                var entity = Entities[i];
+                if (entity.IsUI) continue;
+                // Check whether the object is inside the camera bounds
+                if (entity.Position.X >= camLeft && entity.Position.X <= camRight &&
+                    entity.Position.Y >= camBottom && entity.Position.Y <= camTop)
                 {
-                    // Check whether the object is inside the camera bounds
-                    if (entity.Position.X >= camLeft && entity.Position.X <= camRight &&
-                        entity.Position.Y >= camBottom && entity.Position.Y <= camTop)
-                    {
-                        entity.Draw(renderer, camera);
-                    }
+                    _drawList.Add((entity, SortLayer(entity), SortPivotY(entity), i));
                 }
             }
+
+            if (YSortWorld) _drawList.Sort(DrawOrder);
+            foreach (var item in _drawList) item.Entity.Draw(renderer, camera);
 
             if (Map != null)
             {
@@ -123,6 +133,35 @@ namespace ef2dg
                         Map.DrawLayer(renderer, camera, i);
                 }
             }
+        }
+
+        /// <summary>
+        /// Y-sort order: layer ascending, then pivot Y descending (lower on screen = closer = drawn later),
+        /// then hierarchy index, so objects with an equal key keep their hierarchy order.
+        /// </summary>
+        public static int CompareDrawOrder((GameObject Entity, int Layer, float PivotY, int Index) a,
+            (GameObject Entity, int Layer, float PivotY, int Index) b)
+        {
+            int byLayer = a.Layer.CompareTo(b.Layer);
+            if (byLayer != 0) return byLayer;
+            int byPivot = b.PivotY.CompareTo(a.PivotY);
+            return byPivot != 0 ? byPivot : a.Index.CompareTo(b.Index);
+        }
+
+        public static int SortLayer(GameObject entity) => entity.GetComponent<SortingComponent>()?.SortingLayer ?? 0;
+
+        /// <summary>
+        /// World Y of the point the object stands on. Automatic pivot: the bottom of the PhysicsBody (the feet),
+        /// otherwise the bottom of the object's box (sprites are drawn as a quad of size Scale centred on Position).
+        /// </summary>
+        public static float SortPivotY(GameObject entity)
+        {
+            var sorting = entity.GetComponent<SortingComponent>();
+            float offset = sorting?.PivotOffsetY ?? 0f;
+            if (sorting != null && !sorting.AutoPivot) return entity.Position.Y + offset;
+            if (entity.GetComponent<PhysicsBody>() is { } body)
+                return entity.Position.Y + body.HitboxOffset.Y - body.HitboxSize.Y / 2f + offset;
+            return entity.Position.Y - MathF.Abs(entity.Scale.Y) / 2f + offset;
         }
 
         // Debug gizmos: above lighting so they do not get lost in the dark, but below the HUD
